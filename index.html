@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Eco-Sustain</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #45f745ea;
+            color: #1f2937;
+        }
+        .dashboard-card {
+            background-color: #F0FAF0;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            padding: 24px;
+            margin-bottom: 24px;
+        }
+        .text-green-gradient {
+            background: linear-gradient(to right, #023d29, #01271b);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .btn-primary {
+            @apply bg-emerald-500 hover:bg-emerald-600 text-white font-semibold py-2 px-6 rounded-full transition-colors duration-200;
+        }
+        .btn-secondary {
+            @apply bg-gray-200 hover:bg-gray-300 text-gray-800 font-semibold py-2 px-6 rounded-full transition-colors duration-200;
+        }
+        .modal {
+            @apply fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full flex justify-center items-center z-50;
+        }
+        .modal-content {
+            @apply relative p-6 bg-white rounded-lg shadow-xl max-w-sm w-full mx-auto;
+        }
+        .nav-button {
+            @apply font-medium text-gray-600 hover:text-emerald-500 px-3 py-2 transition-colors duration-200;
+        }
+    </style>
+</head>
+<body class="p-4">
+
+    <!-- App Logic -->
+    <script type="module">
+        // --- App State ---
+        let userState = {
+            userId: 'citizen-demo-user-12345', // Hard-coded user ID
+            points: 0,
+            role: null,
+            completedModules: [],
+            attendedEvents: [],
+            reportedImageHashes: []
+        };
+        let currentPage = 'login'; // Initial page is login
+
+        // --- UI Elements ---
+        const loginPage = document.getElementById('login-page');
+        const citizenDashboard = document.getElementById('citizen-dashboard');
+        const greenChampionDashboard = document.getElementById('green-champion-dashboard');
+        const plantDashboard = document.getElementById('plant-dashboard');
+        const profilePage = document.getElementById('profile-page');
+        const learningPage = document.getElementById('learning-page');
+        const marketplacePage = document.getElementById('marketplace-page');
+        
+        const mainNav = document.getElementById('main-nav');
+        const userIdSpan = document.getElementById('user-id-span');
+        const pointsSpan = document.getElementById('points-span');
+        const profileUserIdSpan = document.getElementById('profile-user-id-span');
+        const profilePointsSpan = document.getElementById('profile-points-span');
+        const reportsList = document.getElementById('reports-list');
+        const schedulesList = document.getElementById('schedules-list');
+        const learningList = document.getElementById('learning-list');
+        const eventsList = document.getElementById('events-list');
+        const marketplaceList = document.getElementById('marketplace-list');
+        const messageModal = document.getElementById('message-modal');
+        const modalMessage = document.getElementById('modal-message');
+        const plantSchedulesList = document.getElementById('schedules-list-plant');
+
+        // --- Data Definitions (Hard-coded) ---
+        const gamifiedModules = [
+            { id: 'm1', title: 'Segregation 101', points: 100 },
+            { id: 'm2', title: 'Composting Basics', points: 150 },
+            { id: 'm3', title: 'Upcycling Fun', points: 200 }
+        ];
+
+        const demoEvents = [
+            { id: 'e1', name: 'Beach Clean-up Drive', date: 'Oct 15, 2025', points: 300 },
+            { id: 'e2', name: 'Neighborhood Tree Planting', date: 'Nov 5, 2025', points: 250 }
+        ];
+
+        const demoSchedules = [
+            { id: 's1', area: 'Zone A', date: 'Monday', time: '8:00 AM' },
+            { id: 's2', area: 'Zone B', date: 'Wednesday', time: '8:00 AM' },
+            { id: 's3', area: 'Zone C', date: 'Friday', time: '8:00 AM' },
+            { id: 's4', area: 'Zone D', date: 'Sunday', time: '8:00 AM' },
+        ];
+        
+        const plantSchedules = [
+            { area: 'Zone A', date: 'Tuesday', time: '8:00 AM' },
+            { area: 'Zone B', date: 'Thursday', time: '8:00 AM' },
+            { area: 'Zone C', date: 'Saturday', time: '8:00 AM' },
+            { area: 'Zone D', date: 'Monday', time: '8:00 AM' },
+        ];
+        
+        const marketplaceItems = [
+            { id: 'mp1', name: 'Eco-friendly Jute Bag', cost: 500, image: 'https://t3.ftcdn.net/jpg/16/74/18/70/360_F_1674187014_o149xQt5EqABLYwO95Az8s7Pi8f8p1SV.jpg' },
+            { id: 'mp2', name: 'Home Compost Kit', cost: 1200, image: 'https://m.media-amazon.com/images/I/812BeY831oL.jpg' },
+            { id: 'mp3', name: 'Recycled Plastic Bin', cost: 800, image: 'https://ozwashroom.com.au/cdn/shop/files/rb15rg.jpg?v=1727280039' }
+        ];
+        
+        const demoReports = [
+             { reporterId: 'citizen-demo-user-a', status: 'pending', timestamp: '2025-09-22' },
+             { reporterId: 'citizen-demo-user-b', status: 'pending', timestamp: '2025-09-21' },
+             { reporterId: 'citizen-demo-user-c', status: 'resolved', timestamp: '2025-09-20' },
+        ];
+        
+        // --- Hashing Function (Simplified) ---
+        const hashFile = async (file) => {
+            const buffer = await file.arrayBuffer();
+            const hashBuffer = await crypto.subtle.digest('SHA-256', buffer);
+            const hashArray = Array.from(new Uint8Array(hashBuffer));
+            const hashHex = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+            return hashHex;
+        };
+
+        // --- UI Logic ---
+        const showModal = (message) => {
+            modalMessage.textContent = message;
+            messageModal.classList.remove('hidden');
+            setTimeout(() => {
+                messageModal.classList.add('hidden');
+            }, 3000);
+        };
+
+        const updateUI = () => {
+            const pages = [loginPage, citizenDashboard, greenChampionDashboard, plantDashboard, profilePage, learningPage, marketplacePage];
+            pages.forEach(d => d.classList.add('hidden'));
+            
+            mainNav.classList.add('hidden');
+
+            if (!userState.role) {
+                loginPage.classList.remove('hidden');
+                return;
+            }
+
+            mainNav.classList.remove('hidden');
+            if (userState.role === 'citizen') {
+                if (currentPage === 'home') citizenDashboard.classList.remove('hidden');
+                if (currentPage === 'profile') profilePage.classList.remove('hidden');
+                if (currentPage === 'learning') learningPage.classList.remove('hidden');
+                if (currentPage === 'marketplace') marketplacePage.classList.remove('hidden');
+            } else if (userState.role === 'green-champion') {
+                greenChampionDashboard.classList.remove('hidden');
+            } else if (userState.role === 'plant') {
+                plantDashboard.classList.remove('hidden');
+            }
+            
+            // Update shared UI elements
+            pointsSpan.textContent = userState.points;
+            profilePointsSpan.textContent = userState.points;
+            userIdSpan.textContent = userState.userId;
+            profileUserIdSpan.textContent = userState.userId;
+        };
+
+        const switchToPage = (pageName) => {
+            currentPage = pageName;
+            updateUI();
+        };
+        
+        window.switchToPage = switchToPage;
+
+        const selectRoleAndLogin = (role) => {
+            userState.role = role;
+            currentPage = 'home';
+            showModal(`Logged in as a ${role}!`);
+            updateUI();
+        };
+
+        window.selectRoleAndLogin = selectRoleAndLogin;
+
+        const reportDump = async () => {
+            const fileInput = document.getElementById('dump-image');
+            const file = fileInput.files[0];
+            if (!file) {
+                showModal('Please select an image to report.');
+                return;
+            }
+
+            // Hashing the image
+            const hash = await hashFile(file);
+            if (userState.reportedImageHashes.includes(hash)) {
+                showModal('This image has already been reported. Thank you for your vigilance!');
+                return;
+            }
+
+            userState.reportedImageHashes.push(hash);
+            // In a real app, this would send data to a backend.
+            showModal('Illegal dumping reported successfully!');
+        };
+        
+        window.reportDump = reportDump;
+
+        const completeModule = (moduleId, points) => {
+            if (userState.completedModules.includes(moduleId)) {
+                showModal('You have already completed this module.');
+                return;
+            }
+            
+            userState.points += points;
+            userState.completedModules.push(moduleId);
+            showModal(`Module completed! You earned ${points} points.`);
+            updateUI();
+        };
+        
+        window.completeModule = completeModule;
+
+        const joinEvent = (eventId, points) => {
+            if (userState.attendedEvents.includes(eventId)) {
+                showModal('You have already joined this event.');
+                return;
+            }
+
+            userState.points += points;
+            userState.attendedEvents.push(eventId);
+            showModal(`Event joined! You earned ${points} points.`);
+            updateUI();
+        };
+        
+        window.joinEvent = joinEvent;
+
+        const buyItem = (cost) => {
+            if (userState.points < cost) {
+                showModal('Not enough points to purchase this item.');
+                return;
+            }
+
+            userState.points -= cost;
+            showModal('You have successfully ordered!');
+            updateUI();
+        };
+        
+        window.buyItem = buyItem;
+
+        // --- Initial rendering of static content ---
+        const main = () => {
+            learningList.innerHTML = gamifiedModules.map(m => `
+                <div class="p-4 bg-gray-100 rounded-lg flex justify-between items-center mb-2">
+                    <div class="flex-1">
+                        <p class="font-semibold">${m.title}</p>
+                        <p class="text-sm text-emerald-600">${m.points} points</p>
+                    </div>
+                    <button class="btn-primary py-1 px-4 text-sm" onclick="completeModule('${m.id}', ${m.points})">Complete</button>
+                </div>
+            `).join('');
+
+            eventsList.innerHTML = demoEvents.map(e => `
+                <div class="p-4 bg-gray-100 rounded-lg flex justify-between items-center mb-2">
+                    <div class="flex-1">
+                        <p class="font-semibold">${e.name}</p>
+                        <p class="text-sm text-gray-600">${e.date}</p>
+                        <p class="text-sm text-emerald-600">${e.points} points</p>
+                    </div>
+                    <button class="btn-primary py-1 px-4 text-sm" onclick="joinEvent('${e.id}', ${e.points})">Join</button>
+                </div>
+            `).join('');
+            
+            schedulesList.innerHTML = demoSchedules.map(s => `
+                <li class="p-4 bg-gray-100 rounded-lg mb-2">
+                    <p class="font-semibold">${s.area}</p>
+                    <p class="text-sm text-gray-600">Date: ${s.date}</p>
+                    <p class="text-sm text-gray-600">Time: ${s.time}</p>
+                </li>
+            `).join('');
+
+            marketplaceList.innerHTML = marketplaceItems.map(item => `
+                <div class="dashboard-card text-center flex flex-col items-center">
+                    <img src="${item.image}" class="w-full h-48 mb-4 rounded-lg object-cover" />
+                    <h3 class="font-bold text-lg mb-1">${item.name}</h3>
+                    <p class="text-emerald-600 font-semibold mb-4">${item.cost} Points</p>
+                    <button class="btn-primary w-full" onclick="buyItem(${item.cost})">Buy Now</button>
+                </div>
+            `).join('');
+            
+            reportsList.innerHTML = demoReports.map(r => `
+                <li class="p-3 border-b border-gray-200 last:border-b-0 flex justify-between items-center ${r.status === 'pending' ? 'bg-yellow-100' : 'bg-green-100'} rounded-lg mb-2">
+                    <span>Reported by: <span class="font-medium">${r.reporterId.substring(0, 8)}...</span></span>
+                    <span class="text-sm text-gray-500">${r.timestamp}</span>
+                </li>
+            `).join('');
+            
+            plantSchedulesList.innerHTML = plantSchedules.map(s => `
+                <li class="p-4 bg-gray-100 rounded-lg mb-2">
+                    <p class="font-semibold">${s.area}</p>
+                    <p class="text-sm text-gray-600">Date: ${s.date}</p>
+                    <p class="text-sm text-gray-600">Time: ${s.time}</p>
+                </li>
+            `).join('');
+
+            updateUI();
+        };
+
+        main();
+    </script>
+
+    <!-- Modal for messages -->
+    <div id="message-modal" class="modal hidden">
+        <div class="modal-content">
+            <p id="modal-message" class="text-center font-semibold text-lg"></p>
+        </div>
+    </div>
+
+    <!-- Main App Container -->
+    <div class="max-w-4xl mx-auto py-8">
+        <!-- Header & Nav -->
+        <header class="text-center mb-10">
+            <h1 class="text-4xl font-extrabold text-green-gradient">Eco-Sustain</h1>
+            <p class="mt-2 text-gray-600">A platform for a cleaner, greener planet.</p>
+            <nav id="main-nav" class="mt-6 hidden justify-center items-center space-x-4">
+                <button class="nav-button" onclick="switchToPage('home')">Home</button>
+                <button class="nav-button" onclick="switchToPage('learning')">Training</button>
+                <button class="nav-button" onclick="switchToPage('marketplace')">Marketplace</button>
+                <button class="nav-button" onclick="switchToPage('profile')">Profile</button>
+            </nav>
+        </header>
+
+        <!-- Login Page -->
+        <main id="login-page" class="flex flex-col items-center justify-center p-4">
+            <div class="dashboard-card max-w-sm w-full text-center">
+                <h2 class="font-bold text-2xl mb-6">Select Your Role</h2>
+                <div class="space-y-4">
+                    <button class="btn-primary w-full" onclick="selectRoleAndLogin('citizen')">Citizen</button>
+                    <button class="btn-secondary w-full" onclick="selectRoleAndLogin('green-champion')">Green Champion</button>
+                    <button class="btn-secondary w-full" onclick="selectRoleAndLogin('plant')">Waste Plant</button>
+                </div>
+            </div>
+        </main>
+
+        <!-- Citizen Dashboard (Home Page) -->
+        <main id="citizen-dashboard" class="hidden p-4">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Points Section -->
+                <div class="dashboard-card flex flex-col items-center justify-center">
+                    <p class="text-3xl font-extrabold text-emerald-500" id="points-span">0</p>
+                    <p class="text-gray-500 mt-1">Total Reward Points</p>
+                </div>
+
+                <!-- Report Dumping -->
+                <div class="dashboard-card">
+                    <h2 class="font-bold text-xl mb-4 text-center">Report Illegal Dumping</h2>
+                    <p class="text-center text-gray-600 text-sm mb-4">Upload an image of the dumping site.</p>
+                    <div class="flex flex-col items-center space-y-4">
+                        <input type="file" id="dump-image" accept="image/*" class="w-full text-sm text-gray-500
+                            file:mr-4 file:py-2 file:px-4
+                            file:rounded-full file:border-0
+                            file:text-sm file:font-semibold
+                            file:bg-emerald-50 file:text-emerald-700
+                            hover:file:bg-emerald-100">
+                        <button class="btn-primary w-full" onclick="reportDump()">Submit Report</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Upcoming Events -->
+            <div class="dashboard-card">
+                <h2 class="font-bold text-xl mb-4">Upcoming Events</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="events-list">
+                    <!-- Events will be dynamically added here -->
+                </div>
+            </div>
+
+            <!-- Waste Collection Schedule -->
+            <div class="dashboard-card">
+                <h2 class="font-bold text-xl mb-4">Waste Collection Schedule</h2>
+                <ul id="schedules-list" class="space-y-2">
+                    <!-- Schedule items will be dynamically added here -->
+                </ul>
+            </div>
+        </main>
+
+        <!-- Profile Page -->
+        <main id="profile-page" class="hidden p-4">
+            <div class="dashboard-card max-w-lg mx-auto">
+                <h2 class="font-bold text-2xl mb-4 text-center">Your Profile</h2>
+                <div class="space-y-4">
+                    <div>
+                        <p class="font-semibold text-gray-700">User ID:</p>
+                        <p class="font-mono text-sm text-gray-600 break-all" id="profile-user-id-span"></p>
+                    </div>
+                    <div>
+                        <p class="font-semibold text-gray-700">Reward Points:</p>
+                        <p class="text-2xl font-extrabold text-emerald-500" id="profile-points-span">0</p>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- Learning Page -->
+        <main id="learning-page" class="hidden p-4">
+            <div class="dashboard-card">
+                <h2 class="font-bold text-xl mb-4">Gamified Learning & Training</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="learning-list">
+                    <!-- Learning modules will be dynamically added here -->
+                </div>
+            </div>
+        </main>
+
+        <!-- Marketplace Page -->
+        <main id="marketplace-page" class="hidden p-4">
+            <div class="dashboard-card">
+                <h2 class="font-bold text-xl mb-4 text-center">Marketplace</h2>
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6" id="marketplace-list">
+                    <!-- Marketplace items will be dynamically added here -->
+                </div>
+            </div>
+        </main>
+
+        <!-- Green Champion Dashboard -->
+        <main id="green-champion-dashboard" class="hidden p-4">
+            <div class="dashboard-card">
+                <h2 class="font-bold text-xl mb-4">Reported Dump Sites</h2>
+                <p class="text-gray-600 mb-4">Monitor and manage reports submitted by citizens.</p>
+                <ul id="reports-list" class="space-y-2">
+                    <!-- Reports will be dynamically added here -->
+                </ul>
+            </div>
+        </main>
+
+        <!-- Waste Plant Dashboard -->
+        <main id="plant-dashboard" class="hidden p-4">
+            <div class="dashboard-card">
+                <h2 class="font-bold text-xl mb-4">Waste Collection Schedule</h2>
+                <p class="text-gray-600 mb-4">View the daily and weekly waste collection routes.</p>
+                <ul id="schedules-list-plant" class="space-y-2">
+                    <!-- New schedules will be dynamically added here -->
+                </ul>
+            </div>
+        </main>
+
+    </div>
+
+</body>
+</html>
