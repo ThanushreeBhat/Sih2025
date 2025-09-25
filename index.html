@@ -148,8 +148,9 @@
                 return;
             }
 
-            mainNav.classList.remove('hidden');
+            // Show main nav only for citizens
             if (userState.role === 'citizen') {
+                mainNav.classList.remove('hidden');
                 if (currentPage === 'home') citizenDashboard.classList.remove('hidden');
                 if (currentPage === 'profile') profilePage.classList.remove('hidden');
                 if (currentPage === 'learning') learningPage.classList.remove('hidden');
